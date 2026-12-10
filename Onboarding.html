@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
+<title>Onboarding without SMS or email — Qbix</title>
+<meta name="description" content="Getting somebody from stranger to authenticated, reachable user of a Qbix site through Instagram, Messenger or Telegram — with no phone number and no email address anywhere in the flow.">
+<meta name="keywords" content="Qbix onboarding authentication Instagram Messenger Telegram deep links referrals webhooks app review">
+<meta name="author" content="Greg Magarshak">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Qbix: Community Operating System">
+<meta property="og:title" content="Onboarding without SMS or email">
+<meta property="og:description" content="Authenticate people through Instagram, Messenger or Telegram threads — no phone number, no email, no verification code.">
+<meta property="og:url" content="https://qbix.com/onboarding">
+<meta property="og:image" content="https://qbix.com/img/qbix.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Onboarding without SMS or email">
+<meta name="twitter:description" content="Authenticate people through Instagram, Messenger or Telegram threads — no phone number, no email, no verification code.">
+<meta name="twitter:image" content="https://qbix.com/img/qbix.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light dark;
+
+  --page: #ffffff;
+  --ink: #222;
+  --body: #33383d;
+  --muted: #6b7280;
+  --rule: #e6e8eb;
+  --wash: #f7f8fa;
+  --hover: #fcfcfd;
+
+  /* the dark bars — kept as their own variables so page and bar can move
+     independently once the whole page goes dark */
+  --bar: #222;
+  --bar-fg: #ffffff;
+  --bar-muted: #c9ced4;
+  --foot-fg: #aeb4bb;
+
+  --red: #e74c3c;
+  --blue: #4A90D9;
+  --green: #27ae60;
+  --yellow: #f1c40f;
+
+  --link: #2f6fb5;
+  --link-line: rgba(47, 111, 181, .35);
+  --bar-edge: rgba(0, 0, 0, .5);
+  --code-fg: #b03a2e;
+  --pre-fg: #2c3e50;
+
+  --head: 'Zen Maru Gothic', 'Arial Rounded MT Bold', 'Helvetica Rounded', Arial, sans-serif;
+  --text: Arial, Helvetica, sans-serif;
+}
+
+/* Dark mode. The Qbix palette is a white-page design, so this is not an
+   inversion — the accents are lifted to stay legible on dark, the bars move
+   lighter than the page rather than darker, and every surface that used to
+   relied on plain white gets an explicit colour, so nothing lands dark on dark. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0e1013;
+    --ink: #ffffff;
+    --body: #eef1f4;
+    --muted: #b3bcc6;
+    --rule: #31373f;
+    --wash: #191d23;
+    --hover: #171b21;
+
+    --bar: #262b33;
+    --bar-fg: #ffffff;
+    --bar-muted: #dfe4ea;
+    --foot-fg: #dfe4ea;
+
+    --red: #ff8676;
+    --blue: #8cc2f5;
+    --green: #6ed98d;
+    --yellow: #f7d84f;
+
+    --link: #8cc2f5;
+    --link-line: rgba(140, 194, 245, .45);
+    --bar-edge: #3a414a;
+    --code-fg: #ffb9ab;
+    --pre-fg: #eef1f4;
+  }
+}
+
+
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; max-width: 100vw; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--body);
+  font-family: var(--text);
+  font-size: 17px;
+  line-height: 1.62;
+}
+
+/* ---- nav: dark bar, per-item accent underline ---- */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bar);
+  border-bottom: 1px solid var(--bar-edge);
+}
+
+.nav_inner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.nav_inner::-webkit-scrollbar { display: none; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
+  margin-right: 14px;
+  padding: 13px 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 19px;
+  color: var(--bar-fg);
+  text-decoration: none;
+}
+
+.cube { display: block; width: 26px; height: 26px; }
+
+.nav_inner a:not(.brand) {
+  flex: 0 0 auto;
+  padding: 15px 11px;
+  border-bottom: 3px solid transparent;
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--bar-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .15s, border-color .15s;
+}
+
+.nav_inner a:not(.brand):hover { color: var(--bar-fg); }
+.a-blue:hover   { border-bottom-color: var(--blue) !important; }
+.a-red:hover    { border-bottom-color: var(--red) !important; }
+.a-green:hover  { border-bottom-color: var(--green) !important; }
+.a-yellow:hover { border-bottom-color: var(--yellow) !important; }
+
+/* ---- hero ---- */
+
+.hero {
+  padding: 54px 20px 40px;
+  border-bottom: 1px solid var(--rule);
+  background: linear-gradient(180deg, var(--wash) 0%, var(--page) 100%);
+}
+
+.hero_inner { max-width: 1080px; margin: 0 auto; }
+
+.eyebrow {
+  margin: 0 0 12px;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-family: var(--head);
+  font-weight: 900;
+  font-size: clamp(30px, 5vw, 48px);
+  line-height: 1.14;
+  color: var(--ink);
+  letter-spacing: -.01em;
+}
+
+.standfirst {
+  max-width: 46em;
+  margin: 0;
+  font-size: clamp(17px, 2vw, 20px);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ---- layout ---- */
+
+.wrap {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 48px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 40px 20px 72px;
+  align-items: start;
+}
+
+.toc {
+  position: sticky;
+  top: 66px;
+  font-size: 14px;
+}
+
+.toc h2 {
+  margin: 0 0 10px;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.toc ul { margin: 0; padding: 0; list-style: none; }
+
+.toc li { border-left: 3px solid var(--rule); }
+
+.toc li.a-blue:hover   { border-left-color: var(--blue); }
+.toc li.a-red:hover    { border-left-color: var(--red); }
+.toc li.a-green:hover  { border-left-color: var(--green); }
+.toc li.a-yellow:hover { border-left-color: var(--yellow); }
+
+.toc a {
+  display: block;
+  padding: 7px 12px;
+  color: var(--body);
+  text-decoration: none;
+  line-height: 1.35;
+}
+
+.toc a:hover { color: var(--ink); }
+
+.doc { min-width: 0; }
+
+/* ---- prose ---- */
+
+.doc h2 {
+  margin: 52px 0 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--head);
+  font-weight: 900;
+  font-size: clamp(23px, 3.2vw, 31px);
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.doc h2:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+
+.doc h3 {
+  margin: 34px 0 10px;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: clamp(18px, 2.3vw, 21px);
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.doc h4 {
+  margin: 26px 0 8px;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.doc p { margin: 0 0 17px; }
+
+.doc strong { color: var(--ink); font-weight: 700; }
+
+.doc a { color: var(--link); text-decoration: none; border-bottom: 1px solid var(--link-line); }
+.doc a:hover { border-bottom-color: var(--link); }
+
+.doc ul, .doc ol { margin: 0 0 18px; padding-left: 22px; }
+.doc li { margin-bottom: 7px; }
+
+.doc hr {
+  margin: 40px 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.doc h2 + hr, .doc hr + hr { display: none; }
+
+code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--wash);
+  border: 1px solid var(--rule);
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: .87em;
+  color: var(--code-fg);
+  white-space: nowrap;
+}
+
+pre {
+  margin: 0 0 20px;
+  padding: 16px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--blue);
+  background: var(--wash);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pre-fg);
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+/* ---- tables: only the table scrolls, never the page ---- */
+
+.tablewrap {
+  margin: 0 0 22px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+thead th {
+  padding: 11px 14px;
+  background: var(--wash);
+  border-bottom: 2px solid var(--rule);
+  font-family: var(--head);
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--hover); }
+
+/* ---- footer ---- */
+
+.footer {
+  background: var(--bar);
+  color: var(--foot-fg);
+  padding: 40px 20px;
+  font-size: 14px;
+}
+
+.footer_inner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 28px;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.footer h3 {
+  margin: 0 0 10px;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--bar-fg);
+}
+
+.footer ul { margin: 0; padding: 0; list-style: none; }
+.footer li { margin-bottom: 7px; }
+.footer a { color: var(--foot-fg); text-decoration: none; }
+.footer a:hover { color: var(--bar-fg); }
+
+/* ---- responsive ---- */
+
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 28px; }
+  .toc {
+    position: static;
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--rule);
+  }
+  body { font-size: 16px; }
+  code { white-space: normal; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav_inner">
+    <a class="brand" href="https://qbix.com">
+      <svg class="cube" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#e74c3c" d="M16 2 4 8.6v6.2L16 8.2z"/>
+        <path fill="#f1c40f" d="M16 8.2 28 14.8V8.6L16 2z"/>
+        <path fill="#4A90D9" d="M4 16.4v7.2L15 30v-7.2z"/>
+        <path fill="#27ae60" d="M17 22.8V30l11-6.4v-7.2z"/>
+      </svg>
+      Qbix
+    </a>
+    <a class="a-blue" href="#why-bother">Why bother</a><a class="a-red" href="#the-three-channels-compared">The three channels com…</a><a class="a-green" href="#the-flow-end-to-end">The flow</a><a class="a-yellow" href="#do-bot-messages-actually-notify-people">Do bot messages actual…</a><a class="a-blue" href="#meta-cannot-send-announcements">Meta cannot send annou…</a><a class="a-red" href="#the-api-window-versus-the-app-a-distinction-that-changes-everything">The API window versus …</a><a class="a-green" href="#followers-what-the-api-can-and-cannot-see">Followers</a><a class="a-yellow" href="#what-to-use-for-announcements-instead">What to use for announ…</a><a class="a-blue" href="#refs-link-previews-and-attribution">Refs</a><a class="a-red" href="#flows-that-start-on-the-platform">Flows that start on th…</a><a class="a-green" href="#permissions-what-needs-review-and-what-doesn-t">Permissions</a><a class="a-yellow" href="#architecture-one-app-per-restaurant-or-one-central-app">Architecture</a><a class="a-blue" href="#passing-app-review-the-exact-steps">Passing App Review</a><a class="a-red" href="#what-qbix-already-does-for-you">What Qbix already does…</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero_inner">
+    <p class="eyebrow">Qbix Platform &middot; Onboarding</p>
+    <h1>Onboarding without SMS or email</h1>
+    <p class="standfirst">Getting somebody from stranger to authenticated, reachable user of a Qbix site through Instagram, Messenger or Telegram &mdash; with no phone number and no email address anywhere in the flow.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside class="toc">
+    <h2>Contents</h2>
+    <ul><li class="a-blue"><a href="#why-bother">Why bother</a></li><li class="a-red"><a href="#the-three-channels-compared">The three channels compared</a></li><li class="a-green"><a href="#the-flow-end-to-end">The flow, end to end</a></li><li class="a-yellow"><a href="#do-bot-messages-actually-notify-people">Do bot messages actually notify people?</a></li><li class="a-blue"><a href="#meta-cannot-send-announcements">Meta cannot send announcements</a></li><li class="a-red"><a href="#the-api-window-versus-the-app-a-distinction-that-changes-everything">The API window versus the app — a distinction that changes everything</a></li><li class="a-green"><a href="#followers-what-the-api-can-and-cannot-see">Followers: what the API can and cannot see</a></li><li class="a-yellow"><a href="#what-to-use-for-announcements-instead">What to use for announcements instead</a></li><li class="a-blue"><a href="#refs-link-previews-and-attribution">Refs, link previews, and attribution</a></li><li class="a-red"><a href="#flows-that-start-on-the-platform">Flows that start on the platform</a></li><li class="a-green"><a href="#permissions-what-needs-review-and-what-doesn-t">Permissions: what needs review, and what doesn&#x27;t</a></li><li class="a-yellow"><a href="#architecture-one-app-per-restaurant-or-one-central-app">Architecture: one app per restaurant, or one central app?</a></li><li class="a-blue"><a href="#passing-app-review-the-exact-steps">Passing App Review: the exact steps</a></li><li class="a-red"><a href="#what-qbix-already-does-for-you">What Qbix already does for you</a></li></ul>
+  </aside>
+  <main class="doc">
+<h2 id="why-bother">Why bother</h2>
+<p>Email and SMS both fail in ways you cannot fix from your side. Mail lands in spam, or the sending domain gets throttled, or the provider pauses the account and every transactional message stops at once. SMS costs money per message and carriers filter it aggressively. And asking for a phone number is where most signup flows lose the most people, because everybody knows what happens to phone numbers.</p>
+<p>There is also the shape of the flow itself. Type an identifier, leave the site, find a code, come back, type the code. Four steps across two apps, and the one in the middle can silently never arrive.</p>
+<p>The chat-app route replaces all of it with a tap. The person taps a link, lands in a thread with your brand, and is authenticated and reachable — no code, no shared secret, no number. The notification channel afterwards is an app they already have open, and delivery is the platform&#x27;s problem.</p>
+<p>What it costs you is that this is per-platform. Three integrations to cover an ordinary audience, each with a different shape, different limits, and different approval requirements. Telegram is free and immediate; Meta is neither.</p>
+<p>And one limit is severe enough to shape the whole design: <strong>Meta&#x27;s messaging window closes after 24 hours, and during 2026 the exceptions that used to allow event reminders and account alerts were removed.</strong> So Instagram and Messenger acquire people and hold conversations; Telegram, web push and email carry the announcements. Splitting those two jobs across different channels is the central conclusion here, and the sections below work out why and what it costs.</p>
+<p>Read it in three passes if you like: the channel comparison and the flow to understand the mechanism, the permissions and review sections before committing to a timeline, and the last section to see how much of it Qbix already handles.</p>
+<hr>
+<h2 id="the-three-channels-compared">The three channels compared</h2>
+<div class="tablewrap"><table><thead><tr><th></th><th>Telegram</th><th>Instagram</th><th>Messenger</th></tr></thead><tbody><tr><td>Deep link</td><td><code>t.me/{bot}?start={token}</code></td><td><code>ig.me/m/{user}?ref={token}</code></td><td><code>m.me/{page}?ref={token}</code></td></tr><tr><td>Token arrives on</td><td><code>/start</code> update</td><td><code>messaging_postbacks</code> or <code>messages</code></td><td><code>messaging_postbacks</code></td></tr><tr><td>Returning user</td><td>zero tap</td><td>zero tap</td><td>zero tap</td></tr><tr><td>New user</td><td>zero tap</td><td>one tap</td><td>one tap</td></tr><tr><td>Prerequisite</td><td>a bot</td><td>Icebreakers configured, account published</td><td>Get Started button</td></tr><tr><td>Bot may write first</td><td>yes</td><td>yes, after the referral</td><td>yes, after the referral</td></tr><tr><td>Messaging window</td><td>unlimited</td><td>24h, 7d with HUMAN_AGENT</td><td>24h, 7d with HUMAN_AGENT</td></tr><tr><td>Usable for announcements</td><td><strong>yes</strong>, unlimited</td><td>no</td><td>one per opt-in, via OTN</td></tr><tr><td>Account type needed</td><td>none</td><td>Professional</td><td>a Page</td></tr><tr><td>Approval to launch</td><td>none</td><td>none for your own account</td><td>none for your own Page</td></tr><tr><td>Delivery guaranteed</td><td>yes</td><td>mostly</td><td>Meta explicitly does not guarantee referrals</td></tr></tbody></table></div>
+<p>Telegram is the cleanest of the three and needs no approval at all — but it has the smallest install base in most Western audiences. Instagram and Messenger reach far more people and cost more to set up. Offer all three and let people pick the app they already have.</p>
+<p><strong>Telegram&#x27;s messaging window is unlimited</strong>, so once somebody has started your bot you can message them a year later. Meta&#x27;s is 24 hours, extendable to 7 days only while a human is genuinely typing — and since April 2026 the message tags that used to permit event reminders outside that window return an error. Telegram is therefore a durable notification channel, while Instagram and Messenger are a conversation channel that closes. That difference decides which one carries your announcements; there is a section on it below.</p>
+<hr>
+<h2 id="the-flow-end-to-end">The flow, end to end</h2>
+<p>Identical in shape on all three platforms.</p>
+<pre><code>1. Site mints a one-time token          Users.Intent.provision(&#x27;Users/authenticate&#x27;, platform)
+2. Site builds a deep link              Q.Links.instagramDM(handle, &#x27;intent-&#x27; + token)
+3. Person taps it (or scans a QR of it)
+4. Chat app opens the thread with your bot or account
+5. Platform delivers the token to your webhook, signed
+6. You verify, resolve the intent, accept it
+7. Fetch their profile — name, avatar — and import it
+8. The original browser tab is notified over the socket, and is now logged in</code></pre>
+<p>Steps 5 and 6 are what make this an authentication mechanism rather than a link. The token comes back over a webhook you can verify — <code>X-Hub-Signature-256</code> on Meta, a secret token header on Telegram — so nothing between the link and your server can forge it. The person never types anything, and there is no shared secret to phish.</p>
+<h3 id="the-two-fallbacks-you-will-need">The two fallbacks you will need</h3>
+<p><strong>Desktop.</strong> <code>ig.me</code> is not officially supported on Instagram Web, and someone reading your site on a laptop cannot tap into a phone app. Show a QR code of the same deep link. They scan it with the phone that already has the app.</p>
+<p><strong>Referral doesn&#x27;t fire.</strong> Meta does not guarantee <code>m.me</code> referrals — they can fail for some Android users and for georestricted Pages. Fall back to showing the token with a copy button and one instruction: send us this code. The bot matches the pasted token against the intent. Ugly, reliable, and exactly what Telegram bots have always done.</p>
+<pre><code>Send us this code and we&#x27;ll connect your account.
+[  hebrews-a7k2m9x4  ]  ⧉ Copy</code></pre>
+<p><strong>Nobody has any of the three.</strong> Keep email as the floor. Delete nothing — just stop making it the first thing you ask for.</p>
+<hr>
+<h2 id="do-bot-messages-actually-notify-people">Do bot messages actually notify people?</h2>
+<p>Yes, on all three, and you can control how loudly.</p>
+<p><strong>Telegram</strong> delivers a normal push notification with your bot&#x27;s name and avatar, indistinguishable from a message from a person. <code>disable_notification: true</code> on <code>sendMessage</code> makes it silent — it still arrives and still shows an unread badge, but no sound and no banner.</p>
+<p><strong>Messenger</strong> takes a <code>notification_type</code> on the Send API with three values: <code>REGULAR</code> (sound and a banner, the default), <code>SILENT_PUSH</code> (banner, no sound), and <code>NO_PUSH</code> (arrives silently, visible only when they open the app). This is a per-message setting, so a reminder can be loud and a status update quiet.</p>
+<p><strong>Instagram</strong> delivers DMs as standard Instagram notifications — a banner with your account&#x27;s handle and avatar and a preview of the message. From the recipient&#x27;s side it looks the same as a DM from a person, which is why it converts and why it should not be abused.</p>
+<p>The notification carries <strong>your brand&#x27;s name and avatar</strong>, not a generic app name, which is a stronger presence in the tray than an SMS from a shortcode.</p>
+<p>There is a hard constraint underneath all of it though, severe enough to decide your architecture.</p>
+<h2 id="meta-cannot-send-announcements">Meta cannot send announcements</h2>
+<p>A notification you cannot send because the window closed is not a notification. On Meta the window is 24 hours, and during 2026 the ways around it were mostly removed.</p>
+<p><strong>The message tags are gone.</strong> <code>CONFIRMED_EVENT_UPDATE</code>, <code>ACCOUNT_UPDATE</code> and <code>POST_PURCHASE_UPDATE</code> were the three non-promotional escapes — event reminders, account alerts, order updates. As of <strong>27 April 2026</strong>, API requests carrying them return error code 100. Any guide telling you to tag an event reminder is describing a world that ended this spring.</p>
+<p><strong>Recurring Notifications are gone too</strong>, deprecated in January 2026 and discontinued globally on 10 February except in Australia, the EU, Japan, Korea and the UK. Their replacement, Marketing Messages, is paid and is not available in the EU.</p>
+<p>What survives:</p>
+<div class="tablewrap"><table><thead><tr><th>Mechanism</th><th>Window</th><th>Platform</th><th>Cost</th></tr></thead><tbody><tr><td>Standard reply</td><td>24 hours</td><td>both</td><td>free</td></tr><tr><td><code>HUMAN_AGENT</code> tag</td><td>7 days</td><td>both</td><td>free, but a human must genuinely be replying</td></tr><tr><td>One-Time Notification</td><td>one message, up to <strong>1 year</strong> later</td><td><strong>Messenger only</strong></td><td>free, requested inside the window</td></tr><tr><td>Marketing Messages</td><td>ongoing, opt-in</td><td>Messenger only, not EU</td><td>paid</td></tr><tr><td>Sponsored Messages</td><td>ongoing</td><td><strong>Messenger only</strong></td><td>paid</td></tr></tbody></table></div>
+<p>Instagram is the more restricted of the two: no One-Time Notification, no Sponsored Messages, no News messaging. On Instagram you have 24 hours, or 7 with a person actually typing.</p>
+<h3 id="one-time-notification-is-worth-more-than-its-name-suggests">One-Time Notification is worth more than its name suggests</h3>
+<p>It survived the cull, and the details matter.</p>
+<p>You ask, inside the 24-hour window, whether they want to be told about one specific thing. They tap <strong>Notify Me</strong>. Meta hands you a token that is <strong>valid for a year</strong>, redeemable for exactly one message whenever you like.</p>
+<p>Three properties make this a real mechanism rather than a consolation prize.</p>
+<p><strong>A year is long enough for almost any event.</strong> &quot;Want a reminder before the next one?&quot; asked at the party covers a reminder sent eleven months later.</p>
+<p><strong>Tokens are per topic, so you can hold several.</strong> One for the next event, one for when tickets open, one for the Hebrew class waitlist. Each is a separate opt-in and a separate token.</p>
+<p><strong>Redeeming one can reopen the window.</strong> If the person engages with the OTN message, the standard 24-hour window reopens — during which you can ask for the next token. So the sequence is renewable:</p>
+<pre><code>inside the window  →  ask &quot;notify me?&quot;  →  token (good for a year)
+                   →  send the one message, whenever
+                   →  they reply  →  window reopens
+                   →  ask again  →  next token</code></pre>
+<p>That is a durable channel, conditional on each message earning a response. Which is a reasonable thing for a platform to require, and a good discipline anyway.</p>
+<p>Two caveats. It is <strong>Messenger only</strong> — Instagram has no equivalent, so Instagram remains a 24-hour channel. And the Page must request the One-Time Notification feature under <strong>Page Settings → Advanced Messaging → Requested Features</strong>, agreeing to Beta Product Testing terms; it has been in beta for years, which is worth weighing before building a reminder schedule on it.</p>
+<p>So <strong>Messenger is a conversation channel with a renewable one-message escape, and Instagram is a conversation channel full stop.</strong> Neither is a broadcast channel. Use it to meet people, qualify them, and move them onto something durable. Do not plan a reminder schedule, a weekly digest or an event announcement around it — not because policy frowns on it, but because the API will refuse.</p>
+<h2 id="the-api-window-versus-the-app-a-distinction-that-changes-everything">The API window versus the app — a distinction that changes everything</h2>
+<p>The 24-hour limit, the <code>HUMAN_AGENT</code> tag, the message tags that were removed — all of these are <strong>API restrictions</strong>. They govern what the Send API will accept. They do not govern what happens when a person opens the Instagram app and types.</p>
+<p>Three things that sound like the same channel and are not:</p>
+<div class="tablewrap"><table><thead><tr><th>Channel</th><th>Window</th><th>Who sends</th></tr></thead><tbody><tr><td>Send API, bot</td><td>24 hours</td><td>your code</td></tr><tr><td>Send API, <code>HUMAN_AGENT</code> tag</td><td>7 days</td><td>a human, through a dashboard that uses the API</td></tr><tr><td>Instagram app / Meta Business Suite, manual</td><td><strong>no limit</strong></td><td>a human, typing in the first-party app</td></tr></tbody></table></div>
+<p>The third row is why everything above is less dire than it reads. A thread the bot created at an event — from a QR scan, a comment reply, a deep link — is a real DM thread. It persists. A person opening the app next month sees it and can type in it. No tag, no token, no API call, no window.</p>
+<p>So the bot&#x27;s job is to <strong>create threads at scale</strong>, and the human&#x27;s job is to <strong>use those threads later</strong>. The bot can create 200 threads during an event in the time a human creates one. The human sends the Friday special next week from the app, to threads that already exist.</p>
+<h3 id="what-human-agent-7-days-actually-means">What &quot;HUMAN_AGENT 7 days&quot; actually means</h3>
+<p>A human composes the message, but a tool sends it through the API with <code>message_tag: HUMAN_AGENT</code>. The API allows it for 7 days instead of 24 hours. It is still the API — still subject to App Review, still programmatic, still logged. Meta detects automated use of the tag and revokes access.</p>
+<p>This is what agency dashboards (Respond.io, Hootsuite, Sprout Social) use. It extends the window for tool-mediated human replies. It does not apply to someone typing in the Instagram app, because that person is not using the API at all.</p>
+<h3 id="spam-limits-on-manual-dms">Spam limits on manual DMs</h3>
+<p>The app imposes no messaging window, but Instagram&#x27;s spam detection watches for velocity. New accounts: roughly 5–10 cold DMs per day before a temporary block. Established accounts: around 20–30, with risk scaling. First offense is a 24–48 hour block; repeated violations escalate. Staying warm (messaging people who already interacted), varying content, and keeping volume human-realistic is the discipline. For a restaurant whose staff DM 15 patrons after an event, this is well within bounds.</p>
+<h2 id="followers-what-the-api-can-and-cannot-see">Followers: what the API can and cannot see</h2>
+<p>The follower list endpoint was deprecated in <strong>2018</strong>. You get <code>followers_count</code> as a number. You cannot enumerate who follows you.</p>
+<p>What you can do, if you already have someone&#x27;s Instagram-scoped ID from a DM, comment or tag:</p>
+<pre><code>// check follow status for a known person
+GET /{ig-user-id}?fields=is_user_follow_business,is_business_follow_user</code></pre>
+<p>So you cannot poll for new followers, but you <strong>can reward following at the moment of interaction</strong>. When someone scans the QR and opens a thread, check <code>is_user_follow_business</code> and give them something extra: &quot;Thanks for being a follower — here&#x27;s 10% off&quot; in the bot&#x27;s first reply. That verifies the follow without ever seeing the list.</p>
+<p>No follow webhook exists on Instagram. A new follower is invisible to the API until they do something that generates an event — a DM, a comment, a tag. Facebook Pages are the same: <code>fan_count</code> as a number, no list, no fan webhook.</p>
+<p>The practical design: reward &quot;follow us <strong>and</strong> scan this QR&quot; rather than &quot;follow us&quot; alone. The second action makes them visible; at that moment you verify the first. Two signals of intent rather than one.</p>
+<h2 id="what-to-use-for-announcements-instead">What to use for announcements instead</h2>
+<p>Four options, and you probably want two of them.</p>
+<p><strong>Telegram.</strong> Unlimited window, no cost, no review. Once somebody has started your bot you can message them a year later. This is the only one of the three chat channels that genuinely broadcasts, which reframes it from &quot;the one fewer people have&quot; to &quot;the one that does the job.&quot;</p>
+<p><strong>Web push.</strong> Free, and it works on iOS as well as Android — Safari has supported the Web Push API since iOS 16.4, with one condition: the site must be added to the home screen. The ask becomes &quot;tap Share, then Add to Home Screen&quot; rather than &quot;install an app&quot; — much easier to request from somebody who has just seen their photo on the wall. Qbix already carries the plumbing: <code>users_device</code> stores the VAPID <code>auth</code> and <code>p256dh</code> keys alongside native tokens, and <code>Users::deliver()</code> routes to it without the caller knowing which channel it picked.</p>
+<p><strong>SMS.</strong> Costs money per message and needs a phone number, which is the drop-off point this whole document exists to avoid. Keep it for cases where the reach justifies the cost.</p>
+<p><strong>Apple Messages for Business.</strong> Worth knowing about, but confirm the outbound rules before planning around it — it is largely customer-initiated in the same way Meta is, and it requires an application and approval. Do not assume it solves the announcement problem until you have checked that specific point.</p>
+<p><strong>Email</strong>, still, as the floor.</p>
+<h3 id="the-shape-this-implies">The shape this implies</h3>
+<pre><code>acquisition + conversation     announcements
+─────────────────────────      ──────────────
+Instagram DM  (24h)       →    Telegram      (no limit)
+Messenger     (24h)       →    web push      (iOS 16.4+ if home-screened)
+comments, tags, ads       →    email         (the floor)
+                               SMS           (when worth paying for)</code></pre>
+<p>Treat the Meta thread as the place you <strong>ask for a durable channel</strong>, inside the 24 hours you have. Somebody who just got their photo on the wall is in the best possible mood to tap &quot;add to home screen&quot; or &quot;get reminders on Telegram.&quot; Spend the window on that rather than on the announcement itself.</p>
+<p><code>Users::deliver()</code> is the right seam: register whichever channels a person has and let the framework choose. Application code should never care whether a reminder went out over Telegram, web push or email.</p>
+<hr>
+<h2 id="refs-link-previews-and-attribution">Refs, link previews, and attribution</h2>
+<h3 id="the-ref-is-the-join-key">The ref is the join key</h3>
+<p>The <code>ref</code> (Telegram&#x27;s <code>start</code> parameter) is an arbitrary string you put on the link and get back over the webhook. It is doing three jobs at once, and it helps to see them separately:</p>
+<ol><li><strong>Authentication</strong> — <code>intent-{token}</code> resolves to a <code>Users_Intent</code>.</li><li><strong>Authorization</strong> — <code>invite-{token}</code> resolves to a <code>Streams_Invite</code>, so the link both logs them in and joins them to a stream.</li><li><strong>Attribution</strong> — anything else is a campaign id.</li></ol>
+<p>The Qbix Telegram plugin already uses the first two with an <code>intent-</code> / <code>invite-</code> prefix convention, and the Instagram and Facebook plugins copy it deliberately so one parser handles all three platforms.</p>
+<p>Because it is one string, it is also the join key between two otherwise separate analytics systems. Set your Metrics tracker id and your ad&#x27;s ref to the same value:</p>
+<pre><code>$trackerId = &#x27;hebrews/sunday-2026-09&#x27;;
+// web: every QR and link carries ?sourceId=hebrews/sunday-2026-09
+// chat: the ad&#x27;s ref and the deep link&#x27;s ref carry the same string</code></pre>
+<p>Now a person who saw an ad, opened a thread, answered a question and later scanned a QR at the event is one identity across Metrics visits and Meta&#x27;s referral data. Without the shared key those are unrelated datasets.</p>
+<p>Limits to respect: Messenger accepts only alphanumerics plus <code>-</code>, <code>_</code> and <code>=</code>; Instagram allows up to 2,083 characters; Telegram&#x27;s start parameter is 64 characters of <code>A-Za-z0-9_-</code>. The intersection is short and alphanumeric, which the default 16-lowercase-letter intent token satisfies.</p>
+<h3 id="links-inside-chats-unfurl-using-your-opengraph-tags">Links inside chats unfurl using your OpenGraph tags</h3>
+<p>When your bot sends a link, the chat app fetches the page and renders a preview card from its <code>og:</code> meta tags — title, description, image. This is the same metadata the Instagram plugin <em>reads</em> from post pages, now working in the other direction.</p>
+<p>That preview is doing real work. It is the difference between a bare URL and a card with the event photo, the date and a headline. Practically:</p>
+<ul><li>Give every page you send a proper <code>og:title</code>, <code>og:description</code> and <code>og:image</code>. Qbix fires a <code>Users/metas</code> event for exactly this.</li><li><code>og:image</code> should be at least 600px wide or the platforms fall back to a small thumbnail.</li><li>Preview generation is <strong>cached aggressively</strong> by every platform. Change a page&#x27;s OG tags and the old card can persist for days. Vary the URL when you need a fresh card.</li><li>Telegram lets a bot suppress the preview entirely (<code>disable_web_page_preview</code>), which is worth doing for utility links where the card is noise.</li></ul>
+<h3 id="what-attribution-you-actually-get">What attribution you actually get</h3>
+<div class="tablewrap"><table><thead><tr><th>Source</th><th>What comes back</th></tr></thead><tbody><tr><td>Deep link with <code>ref</code></td><td>your exact string, on the referral or postback event</td></tr><tr><td>Click-to-Message ad</td><td><code>ref</code> plus <code>ad_id</code>, plus <code>ads_context_data</code> with the ad title and creative</td></tr><tr><td>Instant form ad</td><td><code>ad_id</code>, <code>adset_id</code>, <code>campaign_id</code> on the lead itself</td></tr><tr><td>Tracked web link</td><td>a Metrics visit, chained across pages by <code>#v=parentVisitId</code></td></tr><tr><td>Organic tag or mention</td><td>nothing but the handle</td></tr></tbody></table></div>
+<p>The ad referral appears on the <strong>first message only</strong>. Capture it then or lose it.</p>
+<hr>
+<hr>
+<h2 id="flows-that-start-on-the-platform">Flows that start on the platform</h2>
+<p>Everything above starts on your site. These start where the person already is, which means the first touch costs them nothing and you do not have to get them anywhere first.</p>
+<h3 id="comment-on-a-post">Comment on a post</h3>
+<p>The strongest of them, because it is the only path where the app may initiate contact with someone who has never touched you.</p>
+<pre><code>they comment &quot;JOIN&quot; on your post
+  → comments webhook fires (or you poll)
+  → privateReplyToComment() — allowed once per comment, within 7 days,
+    and it BYPASSES the 24-hour window: the comment itself is the permission
+  → the DM contains a deep link carrying an intent token
+  → they tap it, and they are authenticated and reachable</code></pre>
+<p>The ask is one word typed in a place they are already looking. And it works in the one context Meta refuses to make links tappable — a post caption or a Reel — which is exactly where &quot;link in bio&quot; goes to die.</p>
+<p>Worth designing the keyword to be specific rather than generic. <code>SUNDAY</code> tells you which post produced the lead; <code>INFO</code> across six posts tells you nothing.</p>
+<h3 id="tag-the-account-or-page">Tag the account or Page</h3>
+<p>Zero effort, and no reachability — a tag returns a handle, not a messageable id. What it gives you is content and an attested identity, and both are worth something.</p>
+<pre><code>they tag @hebrews.app in a post
+  → syncTaggedMedia imports it
+  → the photo goes on the wall
+  → reserveIdentity() parks an unclaimed ExternalFrom row against their handle
+  → a human can DM them from the app; a bot cannot</code></pre>
+<p>The parked row does the work here. If that person later arrives through any of the authenticated onramps, the xid matches and the records join, so they inherit the photos already attributed to them rather than starting a second account. &quot;Tagged us in March, opened a thread in April&quot; becomes one history.</p>
+<h3 id="reward-the-tag-then-convert-it">Reward the tag, then convert it</h3>
+<p>The wall is already the reward — a photo on a screen in front of the room beats points. But the sequence that turns a tag into a user is worth being deliberate about:</p>
+<pre><code>they tag  →  photo appears on the wall  →  you reshare it to your Story
+          →  they see their own photo on your account
+          →  that is the moment to reach out</code></pre>
+<p>A manual DM at that moment converts far better than a cold one, because you are not asking for anything — you are telling them their photo is up. Include the deep link, and the conversation continues automatically from there.</p>
+<p>Reward only what Meta attested. A photo with <code>source: tag</code>, <code>channel</code> or <code>fb-tag</code> came from the API; <code>paste</code> and <code>chat</code> came from a human typing a URL, and a URL is not a claim of authorship. Cap rewards per handle per event so one enthusiastic poster does not take the pool, and gate them behind the invite system&#x27;s point threshold so a fresh throwaway account earns nothing until somebody vouches.</p>
+<h3 id="story-mention">Story mention</h3>
+<p>They mention you in a Story. You get a DM notification with an <strong>Add to your story</strong> button — one tap to reshare, and their friends see their content on your account. Public accounts only, and the whole thing expires in 24 hours.</p>
+<p>There is no API path here worth building. Treat it as a manual, high-value, time-boxed prompt.</p>
+<h3 id="dm-a-keyword">DM a keyword</h3>
+<p>The lowest-friction of all for someone already in your DMs: they send a word, the bot answers. No link, no tap, no form. Worth putting the keyword in your bio, in Icebreakers, and in the pinned comment of every post.</p>
+<h3 id="what-these-have-in-common">What these have in common</h3>
+<p>None of them require the person to leave the app, and none require a phone number or an email address. What they differ in is what you can do next:</p>
+<div class="tablewrap"><table><thead><tr><th>Starts with</th><th>Bot can reply</th><th>Human can reply</th><th>You get</th></tr></thead><tbody><tr><td>Comment</td><td><strong>yes</strong>, once, 7 days</td><td>yes</td><td>comment id, handle, a route to a thread</td></tr><tr><td>DM keyword</td><td><strong>yes</strong>, 24h window</td><td>yes</td><td>a thread and an id</td></tr><tr><td>Tag</td><td>no</td><td>yes</td><td>handle, content, an attested identity</td></tr><tr><td>Story mention</td><td>no</td><td>yes, 24h</td><td>a reshare</td></tr></tbody></table></div>
+<hr>
+<h2 id="permissions-what-needs-review-and-what-doesn-t">Permissions: what needs review, and what doesn&#x27;t</h2>
+<p>I got this wrong in an earlier draft, and the correction matters enough to lead with it.</p>
+<p><strong>Standard Access and Advanced Access answer different questions.</strong> Standard Access is about <em>whose accounts you may operate on</em> — your own Page rather than a client&#x27;s. It says nothing about <em>which humans may interact with you</em>. And every member of the public who messages your Page is a third party, even when the Page is entirely yours.</p>
+<p>So an app in Development Mode, or with Standard Access, <strong>works only for people who have a role on it</strong> — admins, developers and testers. Not just the API: the Get Started button does not render for anyone else, the welcome screen is invisible to them, and webhooks about them are not delivered.</p>
+<p>Which means: <strong>yes, a public-facing Meta bot needs App Review, including for the ref-based authentication flow.</strong> The referral webhook is a webhook, and it is not delivered for non-testers. There is no polling workaround for it either, because there is no endpoint to poll for &quot;somebody just opened a thread with a ref.&quot; That gap is real and I should have flagged it instead of listing DMs as review-free.</p>
+<h3 id="what-that-actually-means-per-platform">What that actually means per platform</h3>
+<p><strong>Telegram: genuinely nothing.</strong> No review, no verification, no account type, no Development Mode. BotFather, a token, a webhook URL, and it works for the whole public immediately. Given the above, this is a much larger advantage than it first appears.</p>
+<p><strong>Instagram and Facebook: review required for anything public-facing.</strong> For your own Page and account, the review is a <em>simpler</em> one — Business Verification plus a per-permission justification and screencast — but it is not skippable. Typical review times run a few business days per submission, with rejections resetting the clock for the permission that failed. Meta will test the app directly, so it must be live and publicly reachable at submission time.</p>
+<p>The one thing that helps: because it is your own brand, you are not asking for Advanced Access to serve <em>other businesses&#x27;</em> accounts, which is the harder submission. You are asking to serve your own Page&#x27;s visitors.</p>
+<h3 id="what-still-works-with-no-review-at-all">What still works with no review at all</h3>
+<p>Not nothing, and worth separating out clearly.</p>
+<div class="tablewrap"><table><thead><tr><th>Works at Standard Access</th><th>Notes</th></tr></thead><tbody><tr><td>Read your own media, tags, mentions</td><td>polling, not webhooks</td></tr><tr><td>Read comments on your own posts</td><td>polling</td></tr><tr><td>Publish content</td><td>your own account</td></tr><tr><td>Business discovery on public professional accounts</td><td>reading, not messaging</td></tr><tr><td>oEmbed and OpenGraph</td><td>no app required at all</td></tr><tr><td>Everything, for testers</td><td>admins, developers and testers of the app</td></tr></tbody></table></div>
+<p>So the photo wall, tag sync, the channel sync and the whole Tier 0 and Tier 1 read path work without review. It is the <strong>messaging</strong> half — bots, referrals, private replies, authentication through a chat thread — that needs it.</p>
+<h3 id="the-human-fallback-which-needs-nothing">The human fallback, which needs nothing</h3>
+<p>Somebody opens the Instagram app or the Page Inbox and types. Zero permissions, zero API, works on day one and works for the public.</p>
+<p>This is the only route for the onramps a bot cannot touch anyway — a tag, a Story mention, a comment older than seven days — and it converts better than automation at the moment somebody&#x27;s photo goes up on your wall.</p>
+<p>The cost is labour, so treat it as a tier with a headcount attached and spend it on the handles worth a minute.</p>
+<h3 id="can-the-bot-take-over-from-the-human-later-yes">Can the bot take over from the human later? Yes</h3>
+<p>Both platforms support it, through two products that share a model and differ in the details. Messenger calls it the <strong>Handover Protocol</strong>. Instagram used to, but Meta withdrew support and migrated every business to <strong>Conversation Routing</strong>, which is backwards compatible with most of the same API calls.</p>
+<h4 id="the-shared-model">The shared model</h4>
+<p>A conversation is owned by exactly one app at a time.</p>
+<p>When somebody sends a first message the conversation is <strong>idle</strong>, and any subscribed app may take control. The app holding control receives the ordinary <code>messaging</code> webhooks and is the only one allowed to reply. Every other app receives <strong>standby</strong> events instead — it can watch the conversation without being able to answer. An app that tries to send while it does not hold control gets a 400 with error subcode <strong>2018300</strong>.</p>
+<p>You can nominate a <strong>Primary Receiver</strong>, which then receives all new messages by default and may take control back from anyone. Everything else is a <strong>Secondary Receiver</strong>, including Meta&#x27;s own inboxes. On Messenger the roles are set in Page Settings under Messenger Platform; for Instagram they are configured through the routing settings on the linked Page.</p>
+<p><strong>Control lapses on its own.</strong> A conversation with no activity for 24 hours returns to idle. That is a safety net rather than a nuisance — it means a thread parked with a human who then went on holiday becomes available again instead of staying dead.</p>
+<p>The inbox apps have fixed IDs, which you need when passing control to them:</p>
+<div class="tablewrap"><table><thead><tr><th>Inbox</th><th>App ID</th></tr></thead><tbody><tr><td>Facebook Page Inbox</td><td><code>263902037430900</code></td></tr><tr><td>Instagram Inbox</td><td><code>1217981644879628</code></td></tr></tbody></table></div>
+<h4 id="the-calls">The calls</h4>
+<pre><code>POST /{page-id}/pass_thread_control
+     ?recipient={id:PSID or IGSID}
+     &amp;target_app_id={app getting control}
+     &amp;metadata=free text handed to the receiving app
+
+POST /{page-id}/take_thread_control      # primary only, or while idle
+POST /{page-id}/request_thread_control   # ask the current owner to release</code></pre>
+<p><code>metadata</code> is worth using. It is free text the receiving app gets alongside the handover, so an agent queue name, a reason for escalation or a conversation summary travels with the thread instead of being lost.</p>
+<p>Subscribe to <code>messaging_handovers</code> to receive any of these events.</p>
+<h4 id="what-instagram-s-conversation-routing-adds">What Instagram&#x27;s Conversation Routing adds</h4>
+<p>Seven capabilities rather than the Messenger set, and two of them are genuinely new:</p>
+<ol><li>Pass control to another app</li><li><strong>Release</strong> control, returning the thread to idle without choosing a recipient</li><li>Take control from another app — primary behaviour only</li><li><strong>Extend</strong> thread control for your own app, past the 24-hour idle timeout</li><li>Request control from another app — default behaviour only</li><li>Determine which app currently controls a conversation</li><li>Check whether conversation routing is configured for the account at all</li></ol>
+<p><strong>Extend</strong> is the useful one. On Messenger, a long-running conversation that goes quiet reverts to idle and another app can grab it. On Instagram you can hold it deliberately. <strong>Release</strong> is the honest counterpart: hand the thread back to nobody in particular rather than guessing who should have it.</p>
+<p>Capability 7 matters more than it looks, because thread control support in the Send API <strong>only exists when conversation routing is enabled</strong> on the account. Check it before assuming any of this works, rather than debugging a silent no-op.</p>
+<p>Two constraints on <code>pass_thread_control</code> for Instagram: you may only call it if you currently own the thread or the thread is idle, and you cannot pass control to yourself as a way of extending — that is what <code>extend</code> is for. Omit <code>target_app_id</code> and control goes to the configured default application.</p>
+<h4 id="the-round-trip-in-practice">The round trip in practice</h4>
+<pre><code>bot owns the thread
+  → decides a person is needed
+  → pass_thread_control to the Inbox app id, with metadata explaining why
+  → a human replies from the ordinary Instagram or Page inbox, no special tooling
+  → the agent marks the conversation Done
+  → that fires pass_thread_control back to your app
+  → the bot resumes</code></pre>
+<p>The reverse direction exists too and is easy to miss: when a Page admin moves a conversation from <strong>Done back to Inbox</strong>, that fires a <code>request_thread_control</code> webhook at whichever app is holding it. Meta&#x27;s guidance is that apps should honour the request and pass control to the inbox. So a human can reclaim a thread from the bot with a normal inbox action, without anyone touching an API.</p>
+<p>One quirk specific to Instagram: the account remains usable from the ordinary Instagram app and website regardless of who holds thread control. Somebody replying by hand from the phone will produce messages your app never sees, and the conversation as your system records it will have gaps. If a human is going to be involved, route them through the Inbox and the handover rather than letting them answer from the app.</p>
+<h3 id="after-approval-the-policing-continues">After approval, the policing continues</h3>
+<p>Approval is not the end of it. Meta monitors bot behaviour afterwards, and a Page found in violation gets an explanation in its Page Support Inbox and roughly <strong>seven days to correct course</strong> before messaging can be limited. Declaring the right experience type in the App Dashboard — fully automated, human-only, or hybrid — avoids being measured against a responsiveness policy that does not fit what you built. For a hybrid bot, set it in Page Settings under Advanced Messaging.</p>
+<h3 id="the-shape-i-would-actually-build">The shape I would actually build</h3>
+<p><strong>Start on Telegram</strong>, as the production channel for anyone who has it rather than as a prototype. Nothing needs approval, the messaging window is unlimited, and the auth flow is the same shape you will reuse.</p>
+<p><strong>Ship the Meta read path immediately.</strong> The wall, tag sync, channel sync, comment reading by polling. All of it works at Standard Access and none of it waits on anyone.</p>
+<p><strong>Put a human in the Inbox from day one.</strong> It covers the flows a bot could never reach, and it is what converts a tag into a member.</p>
+<p><strong>Submit for review in parallel, not first.</strong> You will have a working product to screencast, which is most of what makes a submission pass. Wire the Handover Protocol so that when approval lands, the bot picks up threads the humans have been carrying.</p>
+<p><strong>Keep email as the floor</strong>, well below the fold. It is what works when somebody has none of the three apps, and what still works if a Meta review goes badly.</p>
+<hr>
+<h2 id="architecture-one-app-per-restaurant-or-one-central-app">Architecture: one app per restaurant, or one central app?</h2>
+<p>Two shapes, and the choice is driven by the manual-DM insight above.</p>
+<h3 id="option-a-each-restaurant-runs-its-own-qbix-site">Option A: each restaurant runs its own Qbix site</h3>
+<p>Their domain, their Meta app, their Page, their Instagram account. The Qbix Platform is built for this — each community is its own install. Staff open the Instagram app logged into their own brand account and DM their own patrons. You never see any of it.</p>
+<p>What this buys on the Meta side: <strong>no multi-business approval.</strong> Standard Access covers an app serving the accounts it owns. No <code>business_management</code> permission, no Business Integration System User, no tech-provider review.</p>
+<p>What you provide: the plugins, the onboarding flow, the wall, the bot logic, the QR generator, the managed setup. Updates ship to every restaurant because they all run Qbix with your plugins.</p>
+<p>What each restaurant owns: their domain, their Page, their patrons, their threads, their app on their phone.</p>
+<p>What you never touch: their DMs, their patron list, their ad account.</p>
+<h3 id="option-b-one-central-app-invites-to-manages-many-restaurants">Option B: one central app (Invites.to) manages many restaurants</h3>
+<p>Your app, Tech Provider, Advanced Access. Handles onboarding — QR codes, ref resolution, intents, Icebreakers, the comment→private-reply pipeline, the photo wall. The infrastructure layer.</p>
+<p>What the central app can see: who messaged the Page (PSID, name, avatar), what they said to the bot, comments, tags, wall activity.</p>
+<p>What the central app <strong>cannot</strong> see: manual DMs staff send from the Instagram app (these bypass the API — Instagram has no <code>message_echoes</code> webhook), the patron&#x27;s feed or followers, and patrons across restaurants as one person (PSIDs are per-Page, so the same human at two restaurants is two unrelated IDs).</p>
+<h3 id="will-meta-flag-similar-apps">Will Meta flag similar apps?</h3>
+<p>No. A Meta &quot;app&quot; is a configuration object in the App Dashboard — an app ID and a set of permissions — not a binary submitted to a store. Meta does not browse a catalog of apps and reject duplicates. Ten thousand restaurants each having a Meta app that uses <code>pages_messaging</code> is the normal case; it is what every ManyChat, Chatfuel and SleekFlow customer has. The distinction Meta cares about is whether each app serves <strong>its own business</strong> (Standard Access) or <strong>other people&#x27;s businesses</strong> (Advanced Access, review required).</p>
+<h3 id="which-to-build">Which to build</h3>
+<p>If the value proposition is &quot;the restaurant&#x27;s staff DM their patrons from their own phone, the bot just creates the threads,&quot; then Option A is the cleaner shape. The manual DMs — the ones that bypass the 24-hour window — only work from the brand&#x27;s own app. A central dashboard that sends through the API is back inside the window.</p>
+<p>Option B makes sense when the bot needs to do the structured work (automated onboarding, lead qualification, FAQ responses) across many restaurants, and manual DMs are handled separately by staff on their phones regardless.</p>
+<p>Both options can coexist: Invites.to runs the bot infrastructure centrally, each restaurant&#x27;s staff DMs from their own app, and the threads the bot created persist for the humans to use.</p>
+<h2 id="passing-app-review-the-exact-steps">Passing App Review: the exact steps</h2>
+<h3 id="are-instagram-and-facebook-the-same-review">Are Instagram and Facebook the same review?</h3>
+<p><strong>One app, one Business Verification, one submission — but each permission is reviewed individually.</strong></p>
+<p>Instagram and Facebook Page permissions live in the same Meta app and can go in the same submission. What you cannot do is write one justification and record one video covering several permissions. Meta requires a separate written description <em>and</em> a separate screen recording for each permission, and explicitly says a video showing multiple permissions across different use cases may be rejected. Both are required: a recording without a description is rejected, and so is a description without a recording.</p>
+<p>One structural constraint decides the shape of your submission, and it is easy to misread: <strong>an app uses Facebook Login or Instagram Login, not both.</strong></p>
+<p>That is about how your app obtains tokens. It is <strong>not</strong> a limit on which platforms you can serve, and it has nothing to do with refs. Deep links and their <code>ref</code> parameters are independent of the login type entirely.</p>
+<p><strong>Facebook Login for Business gives you both platforms in one app</strong> — a Page access token plus the linked Instagram professional account. Which is why its permission list contains <code>instagram_manage_messages</code>, <code>pages_messaging</code> and <code>pages_show_list</code> side by side: one app, one submission, both inboxes, both <code>ig.me</code> and <code>m.me</code> refs.</p>
+<p>The constraint bites the other way. <strong>Instagram Login gets you only Instagram</strong> — <code>graph.instagram.com</code>, no Facebook Page, and therefore no Messenger and no <code>m.me</code>. It also cannot access tagging or business_discovery. So it is ruled out here twice over, and the Instagram permissions you request are the <code>instagram_*</code> flavour rather than the <code>instagram_business_*</code> ones.</p>
+<h3 id="before-you-submit-the-four-things-that-cause-rejection-before-review-begins">Before you submit — the four things that cause rejection before review begins</h3>
+<p>These are configuration, not argument, and getting one wrong means the submission is rejected before a human looks at it.</p>
+<ol><li><strong>Business Verification, completed first.</strong> Legal business name, address, supporting documents, in Meta Business Manager. An unverified business cannot receive Advanced Access no matter how good the submission is. Start this early — it runs on its own clock, separate from review.</li><li><strong>A privacy policy that names the Meta APIs and the specific data collected.</strong> A generic policy is not sufficient and is one of the most common single causes of rejection. It must load fast; a slow page has reportedly been enough to fail.</li><li><strong>A Data Deletion Callback URL or Data Deletion Instructions URL.</strong> For apps using Facebook Login for Business that handle Facebook user data this is mandatory, and it is among the most commonly missing requirements.</li><li><strong>App settings complete</strong> — icon, category, data use checkboxes. And the app must be <strong>live and publicly testable at submission</strong>, because reviewers will try it. Behind a login wall they cannot pass, on a staging environment, or returning an error, and the whole submission fails.</li></ol>
+<p>Then: <strong>test user credentials</strong>. Reviewers need a way into your app to reproduce what the screencast shows.</p>
+<h3 id="the-submission-itself">The submission itself</h3>
+<p>In the App Dashboard, App Review → Permissions and Features. Advanced Access is requested <strong>per permission</strong>. You may bundle them into one submission or split them; the per-permission requirements are the same either way.</p>
+<p>For hebrews.app the messaging surface needs roughly:</p>
+<div class="tablewrap"><table><thead><tr><th>Permission</th><th>What the screencast must show</th></tr></thead><tbody><tr><td><code>pages_messaging</code></td><td>a real person messaging the Page and the app replying</td></tr><tr><td><code>pages_manage_metadata</code></td><td>subscribing the Page to webhooks, and an event arriving</td></tr><tr><td><code>instagram_manage_messages</code></td><td>the same round trip on Instagram Direct</td></tr><tr><td><code>instagram_manage_comments</code></td><td>reading a comment and replying, or a private reply</td></tr><tr><td><code>pages_manage_engagement</code></td><td>replying to or hiding a comment on a Page post</td></tr><tr><td><code>pages_read_user_content</code></td><td>reading posts that tagged the Page</td></tr></tbody></table></div>
+<p>That is six recordings and six justifications. Which argues strongly for <strong>submitting in waves</strong>: request only what the auth flow needs first — <code>pages_messaging</code>, <code>instagram_manage_messages</code>, <code>pages_manage_metadata</code> — get it approved, then add the rest. Fewer permissions is a smaller surface for a reviewer to object to, and a rejection on one does not stall the others.</p>
+<p>Only request what you actually use. An app requesting a permission that serves no visible function in the screencast risks the whole submission, and an app that looks like it stores more than the stated use case needs reads as a compliance risk rather than a technical detail.</p>
+<h3 id="what-the-screencast-has-to-contain">What the screencast has to contain</h3>
+<p>This is the most commonly failed requirement, so be mechanical about it. Meta reviewers do not explore your app; the recording is their primary reference. Three things must be visible for each permission:</p>
+<ol><li><strong>Logged out to logged in.</strong> Log out of everything first, then record the entire sign-in including any non-Facebook login your app uses. No skipping ahead.</li><li><strong>The consent screen showing that exact scope</strong>, and the person actually granting it. The full authorization flow.</li><li><strong>The permission&#x27;s data doing something visible in your front end.</strong> Not &quot;the API returns this&quot; — the feature working.</li></ol>
+<p>Use a <strong>real Business or Creator account</strong>, not a test user. Go slowly enough to follow. And add a visible on-screen annotation at the moment each permission is exercised, naming it: <em>&quot;pages_messaging — used here to send the reply after the person opens the thread.&quot;</em> That removes the reviewer&#x27;s need to guess, which is where most rejections originate.</p>
+<h3 id="timeline-and-what-to-expect">Timeline and what to expect</h3>
+<p>Budget weeks, not days. Reports in 2026 put the baseline review cycle at around 20 days, up from about 10 — treat that as directional rather than a promise, but plan on the longer end. A rejection on any single permission requires a corrected resubmission and restarts the clock for that permission.</p>
+<p>Most first submissions are rejected. The five reasons, in rough order of frequency: the screencast does not clearly show the permission being exercised; the privacy policy does not mention the Meta APIs; the justification is vague about why <em>that</em> permission is the minimum required; the app was not reachable or testable; test credentials were missing.</p>
+<p>Draft submissions are not reviewed. It happens.</p>
+<h3 id="after-approval">After approval</h3>
+<p>Approval is not the end. Meta monitors behaviour afterwards, and a Page in violation gets an explanation in its Page Support Inbox and roughly <strong>seven days to correct course</strong> before messaging can be limited. Declare the right experience type in the App Dashboard — fully automated, human-only, or hybrid — so you are not measured against a responsiveness policy that does not match what you built. For a hybrid bot, set it in Page Settings under Advanced Messaging.</p>
+<h3 id="the-order-i-would-do-it-in">The order I would do it in</h3>
+<ol><li><strong>Start Business Verification today.</strong> It gates everything and runs independently.</li><li><strong>Ship the read path and Telegram</strong> while it processes. Neither needs any of this.</li><li><strong>Write the privacy policy and the data deletion URL</strong> properly, once. They are reused across every submission you will ever make.</li><li><strong>Get the auth flow working for testers.</strong> It works at Standard Access for people with an app role, which is exactly the environment the screencast is recorded in.</li><li><strong>Record three screencasts and submit wave one.</strong> You are filming something that already works, which is most of what makes a submission pass.</li><li><strong>Add the remaining permissions in wave two</strong> once the first is approved.</li></ol>
+<hr>
+<h2 id="what-qbix-already-does-for-you">What Qbix already does for you</h2>
+<p>Most of the above is not new work. The framework has the pieces and they were built for exactly this shape.</p>
+<p><strong><code>Users_Intent</code> is the whole mechanism.</strong> An intent is a short-lived token bound to an action, an originating session and a set of instructions. <code>Users_Intent::newIntent(&#x27;Users/authenticate&#x27;, ...)</code> mints one; <code>fromToken($token)</code> resolves it on the other side; <code>accept()</code> sets the logged-in user, optionally copying session fields from the originating session; <code>complete()</code> marks it used and notifies the originating session over a socket. Duration is config (<code>Users/intents/actions/Users/authenticate/duration</code>, 300 seconds by default), and there is a debounce so a hammering client gets the same intent back rather than a hundred rows.</p>
+<p>That last property is what makes the browser tab log itself in without polling. The tab that provisioned the intent is listening; the webhook completes it; the socket fires.</p>
+<p><strong><code>Users.Intent.provision</code> and <code>Users.Intent.start</code></strong> are the client half. <code>provision</code> reserves a token and caches the capability; <code>start</code> either redirects, or shows a QR code and waits — including re-checking on visibility change, so switching to the chat app and back does the right thing. The QR path exists because it was needed for exactly this: authenticate on a laptop using the phone in your pocket.</p>
+<p><strong><code>Users_ExternalFrom</code> is the identity model.</strong> One row per platform, app and xid, with the access token and a JSON extras bag. <code>Users_ExternalTo</code> maps the other direction. <code>Users::authenticate($platform, $appId, $authenticated, $import)</code> is the shared entry point, and <code>$import</code> names the profile fields to pull. The Telegram plugin&#x27;s <code>authenticate()</code> shows the full pattern: verify the payload, open a deterministic session, parse the start parameter into an intent or an invite, then build the <code>ExternalFrom</code> row.</p>
+<p><strong>Profile import is already wired.</strong> Fill <code>Users::$cache[&#x27;platformUserData&#x27;]</code> and the <code>Streams_after_Users_User_saveExecute</code> hook populates <code>Streams/user/firstName</code>, <code>lastName</code>, <code>username</code> and <code>icon</code>. <code>Users::importIcon()</code> takes a set of URLs and produces the sized icons. <code>Users/import/{platform}</code> config decides which fields. Nothing platform-specific needs writing beyond a method that returns the platform&#x27;s field names.</p>
+<p><strong>Notification delivery is generic.</strong> <code>Users::deliver()</code> picks a channel; <code>Users_Device</code> handles push; <code>handlePushNotification()</code> on an <code>ExternalFrom</code> subclass lets a platform take delivery itself — which is how a Telegram bot message becomes a Qbix notification without any of the calling code knowing what Telegram is. The Instagram and Facebook plugins implement the same method, so <code>Streams</code> subscriptions can deliver over a DM thread with no change to <code>Streams</code>.</p>
+<p><strong>Invites already carry access.</strong> <code>Streams::invite()</code> mints a token with read, write and admin levels attached, and <code>subscribe: true</code> makes the invitee a subscribed participant. Put <code>invite-{token}</code> in a deep link&#x27;s ref and one tap logs them in <em>and</em> joins them to the stream <em>and</em> subscribes them to its notifications. That is the whole onboarding funnel in one URL.</p>
+<p><strong>Attribution is the Metrics plugin.</strong> Trackers, visits, hits, actions, traits, conversions, and visit chaining through <code>Metrics/landed</code>. It has no dependency on Users or Streams, so it works for anonymous arrivals and joins up later.</p>
+<h3 id="what-is-left-to-write">What is left to write</h3>
+<p>Per platform, roughly one class and one webhook handler:</p>
+<ul><li>an <code>ExternalFrom</code> subclass with <code>authenticate()</code>, <code>import()</code>, <code>icon()</code> and <code>handlePushNotification()</code></li><li>a webhook handler that verifies the signature and parses the ref into <code>intent-</code> or <code>invite-</code></li><li><code>Q.Links</code> helpers for the deep link, on both the PHP and JS sides so server-rendered QR codes and client-rendered buttons produce the same string</li><li>the platform&#x27;s welcome-screen setup call, where one exists</li></ul>
+<p>Telegram is done. Instagram and Facebook have the webhook, the ref parsing, the profile import and the link helpers; what remains on those is the <code>ExternalFrom</code> subclass wiring and a live test of the referral delivery path.</p>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer_inner">
+    <div>
+      <h3>Qbix</h3>
+      <ul>
+        <li><a href="https://qbix.com">Home</a></li>
+        <li><a href="https://qbix.com/platform">Platform</a></li>
+        <li><a href="https://qbix.com/LLM.txt">LLM.txt</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Developers</h3>
+      <ul>
+        <li><a href="https://github.com/Qbix/Platform">Platform on GitHub</a></li>
+        <li><a href="https://qbix.com/LLM.txt">Coding primer</a></li>
+        <li><a href="#what-qbix-already-does-for-you">Intents &amp; authentication</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>This document</h3>
+      <ul>
+        <li><a href="#the-three-channels-compared">Channels compared</a></li>
+        <li><a href="#permissions-what-needs-review-and-what-doesn-t">Permissions</a></li>
+        <li><a href="#passing-app-review-the-exact-steps">App Review</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

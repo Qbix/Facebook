@@ -1,0 +1,168 @@
+{
+	"Q": {
+		"pluginInfo": {
+			"Facebook": {
+				"version": "0.1",
+				"compatible": "0.1",
+				"requires": {
+					"Q": "1.0",
+					"Users": "1.0"
+				},
+				"connections": [
+					"Users"
+				]
+			}
+		},
+		"handlersBeforeEvent": {
+			"Q/responseExtras": [
+				"Facebook/before/Q_responseExtras"
+			],
+			"Q/objects": [
+				"Facebook/before/Q_objects"
+			],
+			"Users/identifierType": [
+				"Facebook/before/Users_identifierType"
+			],
+			"Users/metas": [
+				"Facebook/before/Users_metas"
+			]
+		},
+		"routes@start": {
+			"login/facebook": {
+				"module": "Facebook",
+				"action": "login"
+			}
+		},
+		"routes": {
+			"Facebook/webhook": {
+				"module": "Facebook",
+				"action": "webhook"
+			}
+		},
+		"Links": {
+			"instagramDM": {
+				"method": ["Facebook", "instagramDMLink"]
+			},
+			"messengerDM": {
+				"method": ["Facebook", "messengerDMLink"]
+			},
+			"whatsAppBusiness": {
+				"method": ["Facebook", "whatsAppBusinessLink"]
+			},
+			"instagram": {
+				"method": ["Facebook", "instagramLink"]
+			},
+			"facebook": {
+				"method": ["Facebook", "facebookLink"]
+			},
+			"facebookShare": {
+				"method": ["Facebook", "facebookShareLink"]
+			},
+			"threads": {
+				"method": ["Facebook", "threadsLink"]
+			}
+		},
+		"web": {
+			"contentSecurityPolicy": {
+				"script": [
+					"https://connect.facebook.net"
+				]
+			}
+		}
+	},
+	"Users": {
+		"apps-private": {
+			"facebook": [
+				"secret",
+				"appSecret",
+				"webhookVerifyToken"
+			]
+		},
+		"import": {
+			"facebook": [
+				"first_name",
+				"last_name",
+				"profile_pic",
+				"locale",
+				"timezone"
+			]
+		},
+		"futureUser": {
+			"facebook": {
+				"icon": false
+			}
+		},
+		"quotas": {
+			"Facebook/comment": {
+				"3600": {
+					"": 60,
+					"Users/admins": 1000
+				}
+			},
+			"Facebook/message": {
+				"3600": {
+					"": 100,
+					"Users/admins": 2000
+				}
+			}
+		},
+		"intents": {
+			"actions": {
+				"Users/authenticate": {
+					"duration": 300,
+					"instructions": {
+						"platform": true
+					}
+				}
+			}
+		}
+	},
+	"Facebook": {
+		"graphApiVersion": "v21.0",
+		"userAgent": "Qbix",
+		"timeout": 10,
+		"webhookFields": [
+			"mention",
+			"feed",
+			"leadgen",
+			"messages",
+			"messaging_postbacks",
+			"messaging_referrals",
+			"messaging_handovers"
+		],
+		"leadRetentionDays": 90,
+		"_permissions": {
+			"_comment": "All require Facebook Login for Business.",
+			"pageTags": [
+				"pages_read_user_content"
+			],
+			"comments": [
+				"pages_read_engagement",
+				"pages_manage_engagement"
+			],
+			"messaging": [
+				"pages_messaging"
+			],
+			"leads": [
+				"ads_management",
+				"leads_retrieval",
+				"pages_manage_ads",
+				"pages_show_list",
+				"pages_read_engagement"
+			],
+			"webhooks": [
+				"pages_manage_metadata"
+			]
+		},
+		"oEmbed": {
+			"_comment": "Tokenless since 2026-06-15. Since 2025-11-03 the response no longer carries thumbnail_url or author_name, and the Facebook PAGE POST oEmbed endpoint was deprecated outright.",
+			"endpoint": "https://graph.facebook.com/v21.0/oembed_post",
+			"timeout": 5
+		},
+		"deepLink": {
+			"_comment": "m.me/{page}?ref=intent-{token} is the Telegram t.me/?start= equivalent. A referral OPENS the 24h window, so the bot may speak first. ref accepts only alphanumerics plus - _ = and Meta does not guarantee delivery (fails for some Android users and georestricted Pages), so keep the paste-a-code fallback. There is no prefilled-text parameter.",
+			"page": null,
+			"prefix": "intent-"
+		}
+	}
+}

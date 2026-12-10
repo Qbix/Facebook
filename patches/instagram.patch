@@ -1,0 +1,125 @@
+--- a/Instagram/handlers/Instagram/webhook/post.php
++++ b/Instagram/handlers/Instagram/webhook/post.php
+@@ -27,10 +27,9 @@
+ 	// dispatch dies on the first field nobody has written a handler for.
+ 	$data = Q::json_decode($body, true);
+ 	$object = Q::ifset($data, 'object', '');
+-	// Instagram events arrive as object=instagram, Facebook Page events
+-	// (leadgen, mention, feed, messages) as object=page. Both come to this
+-	// one URL, so both have to be handled or Page events vanish silently.
+-	if (!$data or !in_array($object, array('instagram', 'page'))) {
++	// Page events (leadgen, mention, feed, Messenger) are handled by the
++	// Facebook plugin at Facebook/webhook. This endpoint is Instagram only.
++	if (!$data or $object !== 'instagram') {
+ 		http_response_code(200);
+ 		exit;
+ 	}
+@@ -43,7 +42,7 @@
+ 				continue;
+ 			}
+ 			$common = array(
+-				'platform'  => $object === 'page' ? 'facebook' : 'instagram',
++				'platform'  => 'instagram',
+ 				'senderId'  => $senderId,
+ 				'pageId'    => Q::ifset($event, 'recipient', 'id', null),
+ 				'timestamp' => Q::ifset($event, 'timestamp', time())
+@@ -98,27 +97,12 @@
+ 			$value = Q::ifset($change, 'value', array());
+ 			$fields = array(
+ 				'comments', 'mentions', 'live_comments',
+-				'story_insights', 'message_reactions',
+-				// Facebook Page fields
+-				'leadgen', 'feed', 'mention'
++				'story_insights', 'message_reactions'
+ 			);
+ 			if (!in_array($field, $fields)) {
+ 				continue;
+ 			}
+-			if ($field === 'leadgen') {
+-				// The webhook carries only IDs — the answers must be fetched
+-				// with Facebook::getLead(), and only within 90 days.
+-				Q::event('Instagram/webhook/leadgen', array(
+-					'leadgenId' => Q::ifset($value, 'leadgen_id', null),
+-					'pageId'    => Q::ifset($value, 'page_id', null),
+-					'formId'    => Q::ifset($value, 'form_id', null),
+-					'adId'      => Q::ifset($value, 'ad_id', null),
+-					'createdTime' => Q::ifset($value, 'created_time', null),
+-					'value'     => $value
+-				), true);
+-				continue;
+-			}
+-			Q::event("Instagram/webhook/$field", compact('value', 'entry', 'object'), true);
++			Q::event("Instagram/webhook/$field", compact('value', 'entry'), true);
+ 		}
+ 	}
+ 
+--- a/Instagram/config/plugin.json
++++ b/Instagram/config/plugin.json
+@@ -7,12 +7,14 @@
+ 				"requires": {
+ 					"Q": "1.0",
+ 					"Users": "1.0",
+-					"Streams": "1.0"
++					"Streams": "1.0",
++					"Facebook": "0.1"
+ 				},
+ 				"permissions": [],
+ 				"connections": [
+ 					"Users",
+-					"Streams"
++					"Streams",
++					"Facebook"
+ 				]
+ 			}
+ 		},
+@@ -138,48 +140,6 @@
+ 		"storage": {
+ 			"_comment": "Images land at APP_WEB_DIR/Q/uploads/Streams/{splitPublisherId}/{streamName}/icon/{time}/. Since stream names are Streams/image/instagram/{shortcode} and Streams/image/facebook/{postId}, each source already has its own directory \u2014 symlink that directory to any backing store, no config needed. sizes is a Q/images config key (the 4th arg to Streams::importIcon), NOT a stream type.",
+ 			"sizes": "Streams/image"
+-		},
+-		"facebook": {
+-			"_comment": "Page tagging. Needs pages_read_user_content, and the Page token stored as the pageAccessToken extra on the ExternalFrom record. Subscribe Page webhooks via Facebook::subscribePageWebhooks() \u2014 Instagram webhooks must be done in the App Dashboard.",
+-			"relationType": "Streams/images",
+-			"webhookFields": [
+-				"mention",
+-				"feed",
+-				"leadgen",
+-				"messages",
+-				"messaging_postbacks",
+-				"messaging_referrals",
+-				"messaging_handovers"
+-			],
+-			"_permissions": {
+-				"_comment": "What each capability needs. All require Facebook Login for Business.",
+-				"comments_instagram": [
+-					"instagram_basic",
+-					"instagram_manage_comments"
+-				],
+-				"comments_facebook": [
+-					"pages_read_engagement",
+-					"pages_manage_engagement"
+-				],
+-				"messaging_instagram": [
+-					"instagram_manage_messages",
+-					"pages_messaging"
+-				],
+-				"messaging_facebook": [
+-					"pages_messaging"
+-				],
+-				"leads": [
+-					"ads_management",
+-					"leads_retrieval",
+-					"pages_manage_ads",
+-					"pages_show_list",
+-					"pages_read_engagement"
+-				],
+-				"webhooks": [
+-					"pages_manage_metadata"
+-				]
+-			},
+-			"leadRetentionDays": 90
+ 		}
+ 	}
+ }
+\ No newline at end of file
+--- classes/Facebook.php is deleted, not patched ---

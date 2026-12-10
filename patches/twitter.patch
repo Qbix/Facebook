@@ -1,0 +1,43 @@
+diff --git a/config/plugin.json b/config/plugin.json
+index d7dc041..0954e42 100644
+--- a/config/plugin.json
++++ b/config/plugin.json
+@@ -14,7 +14,8 @@
+ 			}
+ 		},
+ 		"handlersBeforeEvent": {
+-			"Q/responseExtras": ["Twitter/before/Q_responseExtras"]
++			"Q/responseExtras": ["Twitter/before/Q_responseExtras"],
++			"Users/identifierType": ["Twitter/before/Users_identifierType"]
+ 		},
+ 		"handlersAfterEvent": {
+ 			
+diff --git a/handlers/Twitter/before/Users_identifierType.php b/handlers/Twitter/before/Users_identifierType.php
+new file mode 100644
+index 0000000..cb88af0
+--- /dev/null
++++ b/handlers/Twitter/before/Users_identifierType.php
+@@ -0,0 +1,23 @@
++<?php
++/**
++ * Validates twitter xids (must be numeric — the Twitter user ID).
++ * This handler hooks the Users/identifierType event that replaced
++ * the hard-coded case 'twitter' in Users::hashing().
++ */
++function Twitter_before_Users_identifierType($params, &$result)
++{
++	$type = $params['type'];
++	$identifier = $params['identifier'];
++
++	if ($type !== 'twitter') {
++		return; // not ours
++	}
++
++	if (!is_numeric($identifier)) {
++		throw new Q_Exception_WrongValue(
++			array('field' => 'address', 'range' => 'numeric xid')
++		);
++	}
++
++	$result = $identifier;
++}
