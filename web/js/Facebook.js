@@ -196,4 +196,228 @@ Q.Tool.define({
 	}
 });
 
+// ═══════════════════════════════════════════════════════════════════
+// Users.Facebook — SDK init, login status, auth response.
+// Moved here from Users.js so Users doesn't depend on Facebook.
+// ═══════════════════════════════════════════════════════════════════
+
+Users.Facebook = Q.Method.define({
+
+	usingPlatforms: null,
+	me: {},
+	type: 'web',
+	accessToken: null,
+	appId: null,
+	scheme: null,
+	scope: 'email',
+
+	getLoginStatus: new Q.Method(),
+	disconnect: new Q.Method(),
+	doLogin: new Q.Method(),
+	login: new Q.Method(),
+
+	/**
+	 * Initialize Facebook environment and detect login mode.
+	 */
+	construct: function () {
+		Users.Facebook.appId = Q.getObject(
+			['facebook', Q.info.app, 'appId'],
+			Users.apps
+		);
+		if (!Q.info.isCordova) {
+			return;
+		}
+		Users.Facebook.scheme = Q.getObject(
+			[Q.info.platform, Q.info.app, 'scheme'],
+			Users.apps
+		);
+		if (Users.Facebook.scheme) {
+			Users.Facebook.scheme =
+				Users.Facebook.scheme.replace('://', '');
+		}
+		Users.Facebook.type = 'oauth';
+		if (Q.info.platform === 'ios') {
+			window.appAvailability &&
+			appAvailability.check('fb://', function () {
+				Users.Facebook.type = 'native';
+			});
+		} else {
+			window.appAvailability &&
+			appAvailability.check(
+				'com.facebook.katana',
+				function () { Users.Facebook.type = 'native'; },
+				function () {
+					appAvailability.check(
+						'com.facebook.lite',
+						function () { Users.Facebook.type = 'native'; }
+					);
+				}
+			);
+		}
+	},
+
+	getAuthResponse: function () {
+		switch (Users.Facebook.type) {
+			case 'web':
+				return window.FB
+					? window.FB.getAuthResponse()
+					: null;
+			case 'native':
+			case 'oauth':
+				return {
+					status: 'connected',
+					authResponse: {
+						accessToken: Users.Facebook.accessToken || '',
+						expiresIn: 4400,
+						signedRequest: '',
+						userID: Users.Facebook.me.id || ''
+					}
+				};
+		}
+	},
+
+	getAccessToken: function () {
+		switch (Users.Facebook.type) {
+			case 'web':
+				return window.FB
+					? window.FB.getAccessToken()
+					: '';
+			case 'native':
+				return facebookConnectPlugin.getAccessToken();
+			case 'oauth':
+				return Users.Facebook.accessToken || '';
+		}
+	}
+
+}, "{{Facebook}}/js/methods/Facebook",
+function () {
+	return [Users];
+});
+
+// Users.init.facebook — load the FB SDK and call FB.init()
+Users.init.facebook = function (callback, options) {
+	var appId = (options && options.appId) || Q.info.app;
+	var platformAppId = Q.getObject(['facebook', appId, 'appId'], Users.apps) || appId;
+	if (!platformAppId) {
+		throw new Q.Error("Users.init.facebook: missing facebook app info for '" + appId + "'");
+	}
+	if (Users.init.facebook.completed[Q.info.app]) {
+		callback && callback();
+		return;
+	}
+	function _init() {
+		if (!Users.init.facebook.completed[appId] && platformAppId) {
+			if (window.FB) {
+				window.FB.init(Q.extend({
+					version: 'v8.0',
+					status: true,
+					cookie: true,
+					oauth: true,
+					xfbml: true
+				}, Users.init.facebook.options, options, {
+					appId: platformAppId
+				}));
+				Users.init.facebook.onInit.handle(Users, window.FB, [appId]);
+			}
+		}
+		Users.init.facebook.completed[appId] = true;
+		Q.handle(callback);
+	}
+	if (!$('#fb-root').length) {
+		$('body').prepend($('<div id="fb-root"></div>'));
+	}
+	Q.addScript(
+		'https://connect.facebook.net/en_US/sdk.js',
+		_init,
+		{
+			onError: function () {
+				Q.handle(callback, null, [true]);
+				console.log("Couldn't load script:", this, arguments);
+			}
+		}
+	);
+};
+Users.init.facebook.completed = {};
+Users.init.facebook.options = { frictionlessRequests: true };
+Users.init.facebook.onInit = new Q.Event();
+
+Users.init.facebook.ready = function (appId, callback) {
+	if (typeof appId === 'function') {
+		callback = appId;
+		appId = Q.info.app;
+	}
+	if (Users.init.facebook.completed[appId]) {
+		_proceed();
+	} else {
+		Users.init.facebook.onInit.set(_proceed, "Users.init.facebook.ready");
+	}
+	function _proceed() {
+		if (Users.Facebook.getAccessToken()) {
+			callback();
+		} else {
+			Users.Facebook.getLoginStatus(function (response) {
+				callback();
+			});
+		}
+	}
+};
+
+// Users.facebookDialog — loaded on demand from Facebook plugin
+Users.facebookDialog = new Q.Method();
+
+// Users.disconnect.facebook — alias to Facebook.disconnect
+Users.disconnect = Users.disconnect || {};
+Users.disconnect.facebook = Users.Facebook.disconnect;
+
+// Register the facebook login handler so Users.login({ using: 'facebook' }) works
+if (Users.login) {
+	Users.login.handlers = Users.login.handlers || {};
+	Users.login.handlers.facebook = function (o, _authenticate, _onCancel) {
+		var appId = (o.appIds && o.appIds.facebook) || Q.info.app;
+		Users.init.facebook(function () {
+			Users.Facebook.login(function (response) {
+				if (!response.authResponse) {
+					_onCancel();
+					return;
+				}
+				if (Q.isEmpty(o.scope)) {
+					_authenticate('facebook');
+					return;
+				}
+				Users.scope('facebook', function (scope, checked) {
+					if (!scope) {
+						_onCancel(null);
+						return;
+					}
+					for (var i = 0; i < checked.length; ++i) {
+						if (!checked[i]) {
+							_onCancel(o, scope);
+							return;
+						}
+					}
+					_authenticate('facebook');
+				}, {
+					check: o.scope
+				});
+			});
+		}, {
+			appId: appId
+		});
+	};
+}
+
+// Construct on ready
+Q.onReady.add(function () {
+	Users.Facebook.construct();
+}, 'Facebook');
+
+// Add facebook login text for the login dialog
+Q.text.Users = Q.text.Users || {};
+Q.text.Users.login = Q.text.Users.login || {};
+Q.text.Users.login.facebook = Q.text.Users.login.facebook || {
+	src: null,
+	noEmail: "Your facebook account is missing a confirmed email address. Simply log in the native way.",
+	alt: "log in with facebook"
+};
+
 })(Q, Q.jQuery);
