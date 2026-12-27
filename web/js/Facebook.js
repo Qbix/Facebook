@@ -291,8 +291,16 @@ Users.Facebook = Q.Method.define({
 
 }, "{{Facebook}}/js/methods/Facebook",
 function () {
-	return [Users];
+	// doLogin() and friends take part in Users.login, and need its state
+	return [Users, Users.priv];
 });
+
+// without this, Users looks for authenticate/facebook.js in its own folder
+Users.beforeDefineAuthenticateMethods.add(function (authenticate) {
+	authenticate.facebook = new Q.Method({}, {
+		customPath: '{{Facebook}}/js/methods/Users/authenticate/facebook.js'
+	});
+}, 'Facebook');
 
 // Users.init.facebook — load the FB SDK and call FB.init()
 Users.init.facebook = function (callback, options) {
@@ -362,8 +370,13 @@ Users.init.facebook.ready = function (appId, callback) {
 	}
 };
 
-// Users.facebookDialog — loaded on demand from Facebook plugin
-Users.facebookDialog = new Q.Method();
+// Users.facebookDialog and Users.scope — loaded on demand from Facebook plugin
+Users.facebookDialog = new Q.Method({}, {
+	customPath: '{{Facebook}}/js/methods/facebookDialog.js'
+});
+Users.scope = new Q.Method({}, {
+	customPath: '{{Facebook}}/js/methods/Users/scope.js'
+});
 
 // Users.disconnect.facebook — alias to Facebook.disconnect
 Users.disconnect = Users.disconnect || {};
@@ -374,11 +387,17 @@ if (Users.login) {
 	Users.login.handlers = Users.login.handlers || {};
 	Users.login.handlers.facebook = function (o, _authenticate, _onCancel) {
 		var appId = (o.appIds && o.appIds.facebook) || Q.info.app;
+		var inDialog = !!$('#Users_login_step1_form').length;
 		Users.init.facebook(function () {
+			Users.Facebook.usingPlatforms = o.usingPlatforms || { facebook: appId };
 			Users.Facebook.login(function (response) {
 				if (!response.authResponse) {
-					_onCancel();
+					// in the dialog the person can simply choose another way
+					inDialog || _onCancel();
 					return;
+				}
+				if (inDialog) {
+					return; // Users.Facebook.doLogin() takes it from here
 				}
 				if (Q.isEmpty(o.scope)) {
 					_authenticate('facebook');
@@ -403,6 +422,10 @@ if (Users.login) {
 		}, {
 			appId: appId
 		});
+	};
+	// load the SDK ahead of the click, so popup blockers allow the login window
+	Users.login.handlers.facebook.preload = function () {
+		Q.addScript('https://connect.facebook.net/en_US/sdk.js');
 	};
 }
 

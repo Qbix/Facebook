@@ -27,10 +27,9 @@ Q.exports(function (Users, priv) {
 			throw new Q.Error("Users.scope: The only supported platform for now is facebook");
 		}
 		var appId = (options && options.appId) || Q.info.app;
-		var platformAppId = Users.getPlatformAppId(appId);
-		Users.init.facebook(function () {
+				Users.init.facebook(function () {
 			if (!Users.Facebook.getAuthResponse()) {
-				callback(null);
+				return callback(null);
 			}
 			FB.api('/me/permissions', function (response) {
 				if (response && response.data) {
@@ -51,7 +50,7 @@ Q.exports(function (Users, priv) {
 				}
 			});
 		}, {
-			appId: platformAppId
+			appId: appId
 		});
 	};
 

@@ -97,7 +97,11 @@ class Users_ExternalFrom_Facebook extends Users_ExternalFrom implements Users_Ex
 			$defaultAccessToken = $facebook->getDefaultAccessToken();
 			$expiresAt = $defaultAccessToken->getExpiresAt();
 			$result['accessToken'] = $defaultAccessToken->getValue();
-			$result['expires'] = $expiresAt ? $expiresAt->getTimestamp() : null;
+			if ($expiresAt) {
+				// a token given to us as a string carries no expiry of its own,
+				// so don't overwrite the one from the signed request
+				$result['expires'] = $expiresAt->getTimestamp();
+			}
 		}
 		$cookieNames = array("fbsr_$fbAppId", "fbsr_$fbAppId"."_expires");
 		if ($fbsr and $setCookie) {
@@ -112,9 +116,10 @@ class Users_ExternalFrom_Facebook extends Users_ExternalFrom implements Users_Ex
 			$ef->appId = $appId;
 			$ef->xid = $result['userID'];
 			$ef->accessToken = $result['accessToken'];
-			$ef->expires = isset($result['expires']) && is_integer($result['expires'])
-				? $result['expires']
-				: Db::fromDateTime($result['expires']);
+			$expires = Q::ifset($result, 'expires', null);
+			$ef->expires = is_numeric($expires)
+				? intval($expires)
+				: ($expires ? strtotime($expires) : null);
 			$ef->set('facebook', $facebook);
 			$ef->set('cookiesToClearOnLogout', $cookieNames);
 			return $ef;
