@@ -182,6 +182,7 @@ FB.showCodeDialog = function (ref, url, options) {
 			.appendTo($content);
 	}
 	Q.Dialogs.push({
+		emoji: '🔗',
 		title: text.Title || 'Connect your account',
 		content: $content,
 		onClose: options.onClose
